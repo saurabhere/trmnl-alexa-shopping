@@ -3,6 +3,18 @@
 // Uses the android-client API key (same as Home Assistant's python-bring-api)
 // which unlocks the lists enumeration endpoint. The webApp key does not.
 
+// Failures carry the stage they happened at and the HTTP status, so callers can
+// classify them (a 401 is the user's problem, a 5xx is Bring!'s) without having
+// to pattern-match on message text.
+export class BringError extends Error {
+  constructor(stage, status, message) {
+    super(message);
+    this.name = "BringError";
+    this.stage = stage;
+    this.status = status;
+  }
+}
+
 const BASE = "https://api.getbring.com/rest/v2";
 const API_KEY = "cof4Nc6D8saplXjE3h3HXqHH8m7VU2i1Gs0g85Sp";
 const ICON_BASE = "https://web.getbring.com/assets/images/items";
@@ -52,7 +64,7 @@ export async function bringLogin(email, password) {
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Bring login failed (${res.status}): ${text.slice(0, 200)}`);
+    throw new BringError("login", res.status, `Bring login failed (${res.status}): ${text.slice(0, 200)}`);
   }
   return res.json();
 }
@@ -70,7 +82,7 @@ export async function bringLists(accessToken, userUuid, publicUuid) {
   const res = await fetch(`${BASE}/bringusers/${userUuid}/lists`, {
     headers: authHeaders(accessToken, userUuid, publicUuid),
   });
-  if (!res.ok) throw new Error(`Bring lists failed (${res.status})`);
+  if (!res.ok) throw new BringError("lists", res.status, `Bring lists failed (${res.status})`);
   const data = await res.json();
   return (data.lists || []).map((l) => ({
     uuid: l.listUuid,
@@ -119,7 +131,7 @@ export async function bringItems(accessToken, userUuid, publicUuid, listUuid, lo
     }).catch(() => null),
   ]);
 
-  if (!itemsRes.ok) throw new Error(`Bring items failed (${itemsRes.status})`);
+  if (!itemsRes.ok) throw new BringError("items", itemsRes.status, `Bring items failed (${itemsRes.status})`);
   const data = await itemsRes.json();
 
   // Build user UUID → name lookup for assigned-to badges
@@ -169,7 +181,7 @@ export async function bringItems(accessToken, userUuid, publicUuid, listUuid, lo
 export async function fetchShoppingList(email, password, listUuid, locale) {
   const auth = await bringLogin(email, password);
   const uuid = listUuid || auth.bringListUUID;
-  if (!uuid) throw new Error("No Bring list found");
+  if (!uuid) throw new BringError("list_missing", 0, "No Bring list found");
   const result = await bringItems(auth.access_token, auth.uuid, auth.publicUuid, uuid, locale);
   return result;
 }

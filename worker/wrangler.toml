@@ -2,12 +2,23 @@ name = "trmnl-alexa-shopping"
 main = "src/index.js"
 compatibility_date = "2024-12-01"
 
+# Workers Logs. Without this, console output is retained nowhere and the only
+# way to see anything is `wrangler tail` on live traffic — which is no help
+# after the fact, when a user has already uninstalled.
+# Sample everything: this Worker serves a few thousand requests a day, far below
+# any level where sampling would be worth the blind spots.
+[observability]
+enabled = true
+head_sampling_rate = 1
+
 # KV namespace for storing per-user Bring! credentials (encrypted).
-# Run: wrangler kv namespace create USERS
-# Then paste the id below.
+# The id below is this deployment's namespace. It is an opaque handle, not a
+# secret — reaching it still requires an API token scoped to the owning account.
+# Deploying your own instance? Run `wrangler kv namespace create USERS` and
+# replace the id with your own.
 [[kv_namespaces]]
 binding = "USERS"
-id = ""  # paste your KV namespace ID here after running: wrangler kv namespace create USERS
+id = "2300479ebd714d9f875860f423e9c401"
 
 # Secrets (set via `wrangler secret put <NAME>`):
 #   ENCRYPTION_KEY  — 64-char hex string for AES-256-GCM encryption of stored creds
