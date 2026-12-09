@@ -49,7 +49,7 @@ function titleBar(title, instance) {
 
 function emptyState(seed) {
   const phrase = pick(WITTY_EMPTY, seed);
-  return `<div class="flex flex--col gap--small" style="text-align:center"><span class="title title--large lg:title--xlarge" data-value-fit="true" style="font-style:italic">${escapeHtml(phrase)}</span></div>`;
+  return `<div class="layout layout--col layout--center text--center"><span class="title title--large lg:title--xlarge">${escapeHtml(phrase)}</span></div>`;
 }
 
 function titleSizeClass(count, layout) {
@@ -71,35 +71,38 @@ function titleSizeClass(count, layout) {
   return "title title--small lg:title--base";
 }
 
+// Icon edge as a framework size step (1 step = 4px, scaled per device).
 function iconSize(count, layout) {
-  if (layout === "quadrant") return count <= 2 ? 24 : 20;
+  if (layout === "quadrant") return count <= 2 ? 6 : 5;
   if (layout === "half") {
-    if (count === 1) return 40;
-    if (count <= 3) return 36;
-    if (count <= 5) return 28;
-    return 24;
+    if (count === 1) return 10;
+    if (count <= 3) return 9;
+    if (count <= 5) return 7;
+    return 6;
   }
   // Full: doubled thresholds to match 2-column text sizing
-  if (count === 1) return 48;
-  if (count <= 8) return 40;
-  if (count <= 16) return 36;
-  if (count <= 28) return 28;
-  return 24;
+  if (count === 1) return 12;
+  if (count <= 8) return 10;
+  if (count <= 16) return 9;
+  if (count <= 28) return 7;
+  return 6;
 }
 
 const GENERIC_ICON = `data:image/svg+xml;base64,${btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="black" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20h36l-4 20H10z"/><path d="M16 20l8-14 8 14"/><line x1="24" y1="26" x2="24" y2="36"/><line x1="16" y1="26" x2="17" y2="36"/><line x1="32" y1="26" x2="31" y2="36"/></svg>')}`;
 
+// Catalog icons are drawn as solid black silhouettes so they stay crisp on
+// 1-bit panels; a user's own photo keeps its tones.
 function iconHtml(item, showIcons, size) {
   if (!showIcons) return `<div class="meta"></div>`;
   const src = item.iconUrl ? escapeHtml(item.iconUrl) : GENERIC_ICON;
-  const onerror = item.iconUrl ? ` onerror="this.src='${GENERIC_ICON}'"` : '';
-  const filter = item.isCustomImage ? "" : "filter:brightness(0); ";
-  return `<div class="icon"><img src="${src}" style="${filter}width:${size}px; height:${size}px; object-fit:contain"${onerror} /></div>`;
+  const onerror = item.iconUrl ? ` onerror="this.src='${GENERIC_ICON}'"` : "";
+  const silhouette = item.isCustomImage ? "" : ` style="filter:brightness(0)"`;
+  return `<div class="icon"><img class="image image--contain w--${size} h--${size}" alt="" src="${src}"${silhouette}${onerror} /></div>`;
 }
 
 function assignedBadge(item) {
   if (!item.assignedTo) return "";
-  return ` <span class="label label--small label--underline">${escapeHtml(item.assignedTo)}</span>`;
+  return ` <span class="label label--small label--outline">${escapeHtml(item.assignedTo)}</span>`;
 }
 
 // Render a flat list of item divs
@@ -129,7 +132,7 @@ function columnsHtml(items, layout, maxCols, opts = {}) {
 function greetingHeader(count, utcHour) {
   const greet = greeting(utcHour);
   const suffix = count === 1 ? "1 item to grab" : `${count} items to grab`;
-  return `<div class="bg--gray-70 rounded--medium" style="padding:8px 14px"><div class="flex gap--small" style="align-items:center;justify-content:space-between"><span class="label label--medium" style="font-weight:700">${greet}</span><span class="label label--small">${suffix}</span></div></div>`;
+  return `<div class="flex flex--row flex--between flex--center-y w--full bg--gray-70 rounded--medium px--3 py--2"><span class="label font--bold">${greet}</span><span class="label label--small">${suffix}</span></div>`;
 }
 
 function completionPct(purchaseCount, recentCount) {
@@ -143,9 +146,9 @@ function footerStrip(recentItems, seed) {
   const parts = [];
   if (recentItems.length) {
     const names = recentItems.map((i) => escapeHtml(i.name)).join(" · ");
-    parts.push(`<div class="divider"></div><span class="label label--small label--gray 1bit:text--black">Got: ${names}</span>`);
+    parts.push(`<div class="divider"></div><span class="description" data-clamp="1">Got: ${names}</span>`);
   }
-  parts.push(`<div class="flex" style="justify-content:center"><span class="label label--small label--gray 1bit:text--black" style="font-style:italic">${escapeHtml(pick(FOOTER_TAGLINES, seed + 3))}</span></div>`);
+  parts.push(`<span class="description text--center">${escapeHtml(pick(FOOTER_TAGLINES, seed + 3))}</span>`);
   return parts.join("");
 }
 
@@ -171,7 +174,7 @@ export function generateMarkup(purchase, recently, updatedAt, listName, showIcon
   // -- Full --
   let fullContent;
   if (count === 0) {
-    fullContent = `<div class="layout layout--center">${emptyState(seed)}</div>`;
+    fullContent = emptyState(seed);
   } else {
     const header = greetingHeader(count, utcHour);
     const cols = columnsHtml(purchase, "full", 2, { showSpec: true, showIcons });
@@ -183,7 +186,7 @@ export function generateMarkup(purchase, recently, updatedAt, listName, showIcon
   // -- Half Horizontal --
   let halfHContent;
   if (count === 0) {
-    halfHContent = `<div class="layout layout--center">${emptyState(seed)}</div>`;
+    halfHContent = emptyState(seed);
   } else {
     const cols = columnsHtml(purchase, "half", 2, { showIcons });
     const footer = footerStrip(recentlySlice.slice(0, 3), seed);
@@ -194,7 +197,7 @@ export function generateMarkup(purchase, recently, updatedAt, listName, showIcon
   // -- Half Vertical --
   let halfVContent;
   if (count === 0) {
-    halfVContent = `<div class="layout layout--center">${emptyState(seed)}</div>`;
+    halfVContent = emptyState(seed);
   } else {
     const cols = columnsHtml(purchase, "half", 1, { showSpec: true, showIcons });
     const footer = footerStrip(recentlySlice.slice(0, 3), seed);
@@ -205,7 +208,7 @@ export function generateMarkup(purchase, recently, updatedAt, listName, showIcon
   // -- Quadrant --
   let quadContent;
   if (count === 0) {
-    quadContent = `<div class="layout layout--center">${emptyState(seed)}</div>`;
+    quadContent = emptyState(seed);
   } else {
     const cols = columnsHtml(purchase, "quadrant", 2, { showIcons });
     quadContent = `<div class="layout layout--col gap">${cols}</div>`;
@@ -217,5 +220,76 @@ export function generateMarkup(purchase, recently, updatedAt, listName, showIcon
     markup_half_horizontal: halfH,
     markup_half_vertical: halfV,
     markup_quadrant: quadrant,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Error screens
+// ---------------------------------------------------------------------------
+
+// Where an owner repairs their install. Short enough to type off an e-ink panel.
+const MANAGE_URL = "trmnl-bring-shopping.monkapproves.com/manage";
+
+// Each failure says what broke, why, and the exact repair steps — the display is
+// often the only place a broken install is ever noticed. Transient failures say
+// "nothing to do" so nobody reinstalls over a Bring! outage. A step's `url` is
+// set as its own outlined label so it can be typed straight off the panel.
+const ERRORS = {
+  password: {
+    heading: "Can't sign in to Bring!",
+    why: "Your password changed, or the account uses Google or Apple sign-in.",
+    steps: [
+      { text: "Set a password in the Bring! app, under Profile." },
+      { text: "Then sign in again at", url: MANAGE_URL },
+    ],
+    instance: "Needs your attention",
+  },
+  list: {
+    heading: "Your Bring! list is gone",
+    why: "It was deleted, or you were removed from it.",
+    steps: [{ text: "Pick another list at", url: MANAGE_URL }],
+    instance: "Needs your attention",
+  },
+  temporary: {
+    heading: "Bring! isn't answering",
+    why: "This is on Bring!'s side. Your list comes back on its own — nothing to do.",
+    steps: [],
+    instance: "Retrying",
+  },
+};
+
+export function errorKind(stage, status) {
+  if (stage === "login" && (status === 401 || status === 403)) return "password";
+  if (stage === "list_missing" || status === 404 || (stage !== "login" && status === 403)) return "list";
+  return "temporary";
+}
+
+// Type scale per view: the full screen is read from across a kitchen, the
+// quadrant only up close.
+const ERROR_TYPE = {
+  large: { heading: "title title--xlarge lg:title--xxlarge", text: "description description--large", url: "label label--outline lg:label--large" },
+  medium: { heading: "title lg:title--large", text: "description", url: "label label--small label--outline lg:label--base" },
+  small: { heading: "title title--small lg:title--base", text: "description", url: "label label--small label--outline" },
+};
+
+function errorBody(e, { steps, size }) {
+  const t = ERROR_TYPE[size];
+  const step = (s, i) => {
+    const n = steps.length > 1 ? `${i + 1}. ` : "";
+    const url = s.url ? `<span class="${t.url}">${escapeHtml(s.url)}</span>` : "";
+    return `<div class="flex flex--col gap--xsmall"><span class="${t.text}">${n}${escapeHtml(s.text)}</span>${url}</div>`;
+  };
+  return `<div class="layout layout--col layout--center gap--medium text--center"><div class="flex flex--col gap--xsmall"><span class="${t.heading}">${escapeHtml(e.heading)}</span><span class="${t.text}">${escapeHtml(e.why)}</span></div>${steps.map(step).join("")}</div>`;
+}
+
+export function generateErrorMarkup(kind) {
+  const e = ERRORS[kind] || ERRORS.temporary;
+  // Short views can't fit every step; they keep the one that matters — the URL.
+  const short = e.steps.length ? [e.steps[e.steps.length - 1]] : [];
+  return {
+    markup: `${errorBody(e, { steps: e.steps, size: "large" })}${titleBar("Shopping List", e.instance)}`,
+    markup_half_horizontal: `${errorBody(e, { steps: short, size: "medium" })}${titleBar("Shopping List", e.instance)}`,
+    markup_half_vertical: `${errorBody(e, { steps: e.steps, size: "medium" })}${titleBar("Shopping List", e.instance)}`,
+    markup_quadrant: `${errorBody(e, { steps: short, size: "small" })}${titleBar("Shopping", e.instance)}`,
   };
 }

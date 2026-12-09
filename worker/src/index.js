@@ -3,7 +3,7 @@
 
 import { fetchShoppingList, bringLogin, fetchListsForUser } from "./bring.js";
 import { encrypt, decrypt } from "./crypto.js";
-import { generateMarkup } from "./markup.js";
+import { generateMarkup, generateErrorMarkup, errorKind } from "./markup.js";
 import { installPage, listPickerPage, manageLoginPage, manageSettingsPage } from "./pages.js";
 import { helpPage } from "./help.js";
 import { ref, logEvent, logError, recordHealth, writePostmortem } from "./observability.js";
@@ -205,19 +205,6 @@ async function handleInstallSuccess(request, env) {
 // POST /markup — TRMNL requests screen content
 // ---------------------------------------------------------------------------
 
-// Turn a failure into something the owner of the display can actually act on.
-// A 401 means their password no longer works; a missing list means the list they
-// picked is gone. Both are fixed in plugin settings, so say so.
-function errorScreen(stage, status) {
-  if (status === 401 || status === 403) {
-    return "Bring! login failed — re-enter your password in plugin settings.";
-  }
-  if (stage === "list_missing" || status === 404) {
-    return "That Bring! list is gone — pick another in plugin settings.";
-  }
-  return "Temporary error — will retry.";
-}
-
 async function handleMarkup(request, env, ctx) {
   const bearer = (request.headers.get("Authorization") || "").replace("Bearer ", "");
   if (!bearer) {
@@ -263,14 +250,9 @@ async function handleMarkup(request, env, ctx) {
     // response path anyway so a slow KV write never delays the device.
     ctx?.waitUntil(recordHealth(env, bearer, r, { state: "error", stage, status, message: e.message }));
 
-    const msg = errorScreen(stage, status);
-    const errorMarkup = `<div class="layout layout--center"><div class="flex flex--col gap--small"><span class="title">${msg}</span></div></div><div class="title_bar"><span class="title">Shopping List</span><span class="instance">Error</span></div>`;
-    return json({
-      markup: errorMarkup,
-      markup_half_horizontal: errorMarkup,
-      markup_half_vertical: errorMarkup,
-      markup_quadrant: errorMarkup,
-    });
+    // A graceful 200: the error screen IS the message to the owner, and TRMNL
+    // keeps polling, so the display recovers by itself once the cause is fixed.
+    return json(generateErrorMarkup(errorKind(stage, status)));
   }
 
   logEvent("markup.ok", {

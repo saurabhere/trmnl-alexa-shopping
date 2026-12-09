@@ -6,3 +6,5 @@ __pycache__/
 .claude/
 cerebrum/
 CLAUDE.md
+preview/out/
+.cloudflare/
