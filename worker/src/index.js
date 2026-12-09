@@ -460,6 +460,28 @@ async function handleUninstall(request, env) {
 }
 
 // ---------------------------------------------------------------------------
+// Rate limit on the forms that take a Bring! password
+// ---------------------------------------------------------------------------
+
+// Each of these POSTs tries a Bring! login, so without a ceiling the Worker is
+// a free proxy for testing stolen Bring! passwords. A real install or settings
+// change is one or two posts; 10 a minute per IP never touches a person.
+// /markup is TRMNL's poll and is deliberately not limited.
+const PASSWORD_POSTS = new Set(["/install", "/install/pick-list", "/manage/login", "/manage/save"]);
+
+async function overLoginLimit(request, env, path) {
+  if (request.method !== "POST" || !PASSWORD_POSTS.has(path) || !env.LOGIN_LIMIT) return false;
+  const ip = request.headers.get("cf-connecting-ip") || "unknown";
+  try {
+    const { success } = await env.LOGIN_LIMIT.limit({ key: ip });
+    if (!success) logEvent("login.rate_limited", { path, country: request.headers.get("cf-ipcountry") || null });
+    return !success;
+  } catch {
+    return false; // the limiter failing must never lock a user out
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Router
 // ---------------------------------------------------------------------------
 
@@ -470,6 +492,9 @@ export default {
     const method = request.method;
 
     try {
+      if (await overLoginLimit(request, env, path)) {
+        return html("<h1>Too many attempts</h1><p>Please wait a minute and try again.</p>", 429);
+      }
       if (path === "/install" && method === "GET") return handleInstallGet(request);
       if (path === "/install" && method === "POST") return handleInstallPost(request, env);
       if (path === "/install/pick-list" && method === "POST") return handlePickList(request, env);

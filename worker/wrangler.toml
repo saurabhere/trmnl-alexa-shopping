@@ -2,6 +2,11 @@ name = "trmnl-alexa-shopping"
 main = "src/index.js"
 compatibility_date = "2024-12-01"
 
+# Declared so a deploy keeps them: the custom domain was attached in the
+# dashboard, and TRMNL itself polls the workers.dev URL.
+workers_dev = true
+routes = [{ pattern = "trmnl-bring-shopping.monkapproves.com", custom_domain = true }]
+
 # Workers Logs. Without this, console output is retained nowhere and the only
 # way to see anything is `wrangler tail` on live traffic — which is no help
 # after the fact, when a user has already uninstalled.
@@ -26,3 +31,9 @@ id = "2300479ebd714d9f875860f423e9c401"
 # Optional environment variables:
 [vars]
 PLUGIN_NAME = "Bring! Shopping List"
+
+# Per-IP ceiling on the forms that take a Bring! password (see overLoginLimit).
+[[ratelimits]]
+name = "LOGIN_LIMIT"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }
